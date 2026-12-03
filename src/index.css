@@ -1,0 +1,149 @@
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --color-background: #F8FAFC;
+  --color-card: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-text: #0F172A;
+  --color-text-muted: #64748B;
+  --color-link: #4F46E5;
+  --color-hover: #F1F5F9;
+  --color-active: #EEF2FF;
+  --color-overlay: rgb(15 23 42 / 0.3);
+  --color-on-primary: #FFFFFF;
+  --color-danger-button: #DC2626;
+  --color-brand-start: #4F46E5;
+  --color-brand-end: #7C3AED;
+  --accent-indigo: #4F46E5;
+  --accent-indigo-bg: #EEF2FF;
+  --accent-teal: #0D9488;
+  --accent-teal-bg: #CCFBF1;
+  --accent-rose: #E11D48;
+  --accent-rose-bg: #FFE4E6;
+  --accent-amber: #D97706;
+  --accent-amber-bg: #FEF3C7;
+  --accent-sky: #0284C7;
+  --accent-sky-bg: #E0F2FE;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-border: #FECACA;
+  --color-danger-text: #991B1B;
+  --color-success-bg: #F0FDF4;
+  --color-success-border: #BBF7D0;
+  --color-success-text: #166534;
+  --status-working-bg: #DCFCE7;
+  --status-working-text: #166534;
+  --status-weekly-off-bg: #E2E8F0;
+  --status-weekly-off-text: #475569;
+  --status-public-holiday-bg: #DBEAFE;
+  --status-public-holiday-text: #1E40AF;
+  --status-leave-bg: #FFEDD5;
+  --status-leave-text: #9A3412;
+  --status-comp-off-bg: #F3E8FF;
+  --status-comp-off-text: #6B21A8;
+  --status-error-bg: #FEE2E2;
+  --status-error-text: #991B1B;
+  --status-warning-bg: #FEF9C3;
+  --status-warning-text: #854D0E;
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 4px 12px 0 rgb(15 23 42 / 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+  --color-background: #0F172A;
+  --color-card: #1E293B;
+  --color-border: #334155;
+  --color-text: #F1F5F9;
+  --color-text-muted: #94A3B8;
+  --color-link: #818CF8;
+  --color-hover: #334155;
+  --color-active: rgb(79 70 229 / 0.22);
+  --color-overlay: rgb(2 6 23 / 0.7);
+  --color-on-primary: #FFFFFF;
+  --color-danger-button: #B91C1C;
+  --color-brand-start: #4F46E5;
+  --color-brand-end: #7C3AED;
+  --accent-indigo: #A5B4FC;
+  --accent-indigo-bg: rgb(79 70 229 / 0.18);
+  --accent-teal: #5EEAD4;
+  --accent-teal-bg: rgb(13 148 136 / 0.18);
+  --accent-rose: #FDA4AF;
+  --accent-rose-bg: rgb(225 29 72 / 0.18);
+  --accent-amber: #FCD34D;
+  --accent-amber-bg: rgb(217 119 6 / 0.18);
+  --accent-sky: #7DD3FC;
+  --accent-sky-bg: rgb(2 132 199 / 0.18);
+  --color-danger-bg: #450A0A;
+  --color-danger-border: #7F1D1D;
+  --color-danger-text: #FECACA;
+  --color-success-bg: #052E16;
+  --color-success-border: #166534;
+  --color-success-text: #BBF7D0;
+  --status-working-bg: #14532D;
+  --status-working-text: #BBF7D0;
+  --status-weekly-off-bg: #334155;
+  --status-weekly-off-text: #CBD5E1;
+  --status-public-holiday-bg: #1E3A8A;
+  --status-public-holiday-text: #BFDBFE;
+  --status-leave-bg: #7C2D12;
+  --status-leave-text: #FED7AA;
+  --status-comp-off-bg: #581C87;
+  --status-comp-off-text: #E9D5FF;
+  --status-error-bg: #7F1D1D;
+  --status-error-text: #FECACA;
+  --status-warning-bg: #713F12;
+  --status-warning-text: #FEF08A;
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.14), 0 8px 24px -8px rgb(0 0 0 / 0.24);
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+  }
+
+  body {
+    @apply m-0 min-w-[320px] bg-background font-sans text-text;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    @apply font-sans;
+  }
+
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+
+  h2 {
+    @apply text-base font-semibold tracking-tight;
+  }
+
+  input,
+  select,
+  textarea {
+    color: var(--color-text);
+    background-color: var(--color-card);
+    border-color: var(--color-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .bg-brand-gradient {
+    background-image: linear-gradient(120deg, var(--color-brand-start), var(--color-brand-end));
+  }
+
+  .brand-glow {
+    box-shadow: 0 8px 20px -8px rgb(79 70 229 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.12) inset;
+  }
+}
