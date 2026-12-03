@@ -1,11 +1,13 @@
 import { motion } from 'framer-motion';
 
-export default function Card({ children, className = '', title, action }) {
+export default function Card({ children, className = '', title, action, whileHover, whileTap }) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
+      whileHover={whileHover}
+      whileTap={whileTap}
       className={`rounded-2xl border border-border/80 bg-card shadow-card ${className}`}
     >
       {(title || action) && (

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Command, Menu, Search, Settings } from 'lucide-react';
+import { ChevronDown, ChevronRight, Command, LogOut, Menu, Search, Settings } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ThemeToggle from '../ui/ThemeToggle';
 import useTheme from '../../hooks/useTheme';
 import CommandPalette from './CommandPalette';
+import { useAuth } from '../../context/AuthContext';
 
 const routeNames = {
   '/': 'Overview',
@@ -19,10 +20,14 @@ const routeNames = {
 
 export default function Navbar({ onMenu, sidebarCollapsed }) {
   const { theme, toggleTheme } = useTheme();
+  const { user, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const email = user?.email || '';
+  const initials = email.slice(0, 2).toUpperCase() || 'U';
   const routeLabel = useMemo(() => {
     const path = location.pathname;
     return routeNames[path] || routeNames[`/${path.split('/')[1]}`] || 'Workspace';
@@ -42,6 +47,17 @@ export default function Navbar({ onMenu, sidebarCollapsed }) {
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
+
+  async function handleSignOut() {
+    setSignOutError('');
+    try {
+      const { error } = await signOut();
+      if (error) setSignOutError(error.message);
+      else setProfileOpen(false);
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Unable to sign out. Please try again.');
+    }
+  }
 
   return (
     <>
@@ -69,18 +85,23 @@ export default function Navbar({ onMenu, sidebarCollapsed }) {
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <div className="relative">
           <button type="button" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-label="Open account menu" className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-hover">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-gradient text-xs font-bold text-white">CO</span>
+            <span className="hidden max-w-36 truncate text-xs font-medium text-text-muted md:block">{email}</span>
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-gradient text-xs font-bold text-white">{initials}</span>
             <ChevronDown size={14} className="hidden text-text-muted sm:block" />
           </button>
           {profileOpen && (
             <div className="absolute right-0 top-11 w-52 rounded-2xl border border-border bg-card p-2 shadow-card">
               <div className="border-b border-border px-3 py-2">
-                <p className="text-sm font-bold">coordinator</p>
-                <p className="text-xs text-text-muted">Demo workspace</p>
+                <p className="truncate text-sm font-bold">{email}</p>
+                <p className="text-xs text-text-muted">Signed in</p>
               </div>
               <button type="button" onClick={() => { navigate('/settings'); setProfileOpen(false); }} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-text-muted hover:bg-hover hover:text-text">
                 <Settings size={15} /> Settings
               </button>
+              <button type="button" onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-text-muted hover:bg-hover hover:text-text">
+                <LogOut size={15} /> Log out
+              </button>
+              {signOutError && <p role="alert" className="mx-2 mt-1 rounded-lg bg-danger-bg px-2 py-1.5 text-xs text-danger-text">{signOutError}</p>}
             </div>
           )}
         </div>

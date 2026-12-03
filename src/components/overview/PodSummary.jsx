@@ -5,8 +5,8 @@ export default function PodSummary({ pods = [], employees = [], conflicts = [] }
   const employeeMap = new Map(employees.map((employee) => [employee.id, employee]));
 
   return (
-    <Card title="Pod summary">
-      <div className="space-y-1 p-3">
+    <Card title="Pod summary" className="flex h-full flex-col justify-between">
+      <div className="flex-1 space-y-1 p-3">
         {pods.map((pod) => {
           const members = employees.filter((employee) => employee.pod === pod.id);
           const conflictCount = conflicts.filter((conflict) =>

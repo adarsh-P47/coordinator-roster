@@ -7,11 +7,13 @@ export default function NeedsAttention({ errors = [], brands = [], processes = [
   const processNames = new Map(processes.map((process) => [process.id, process.name]));
 
   return (
-    <Card title="Needs attention" action={<span className="rounded-full bg-error-bg px-2.5 py-1 text-xs font-bold text-error-text">{errors.length} errors</span>}>
+    <Card title="Needs attention" className="flex h-full flex-col" action={<span className="rounded-full bg-error-bg px-2.5 py-1 text-xs font-bold text-error-text">{errors.length} errors</span>}>
       {errors.length === 0 ? (
-        <EmptyState title="All clear" description="No coverage errors were found for this month." />
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState title="All clear" description="No coverage errors were found for this month." />
+        </div>
       ) : (
-        <div className="divide-y divide-border">
+        <div className="flex-1 divide-y divide-border">
           {errors.slice(0, 5).map((error) => (
             <div key={error.id} className="flex items-start gap-3 px-4 py-3">
               <span className={`mt-1 shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${error.severity === 'error' ? 'bg-error-bg text-error-text' : 'bg-warning-bg text-warning-text'}`}>

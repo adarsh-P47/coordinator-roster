@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, Download, Search, WandSparkles } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import * as api from '../services/api';
@@ -147,13 +148,22 @@ export default function Roster() {
         <select aria-label="Filter by status" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)} className="h-9 rounded-xl border border-border bg-card px-3 text-xs"><option value="">All statuses</option>{['working','weekly_off','public_holiday','leave','comp_off'].map(status=><option key={status} value={status}>{status.replace('_',' ')}</option>)}</select>
       </div>
     </div>
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]"><div className="space-y-5">
+    <AnimatePresence mode="wait" initial={false}>
+    <motion.div
+      key={view}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.18 }}
+      className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]"
+    ><div className="space-y-5">
       {view==='Company'&&<Card title="Company schedule" action={<Legend/>}><div className="p-3"><RosterGrid employees={visibleEmployees} days={days} entries={roster.entries} conflicts={roster.conflicts} onEdit={(employee,date,status)=>setEditCell({employee,date,status})}/></div></Card>}
       {view==='Pod'&&<div className="space-y-4">{(pods.data||[]).filter(pod=>!podFilter||pod.id===podFilter).map(pod=><Card key={pod.id} title={pod.name}><div className="p-3"><RosterGrid employees={podEmployees(pod.id)} days={days} entries={roster.entries} conflicts={roster.conflicts} onEdit={(employee,date,status)=>setEditCell({employee,date,status})}/></div></Card>)}</div>}
       {view==='Brand'&&<div className="space-y-4">{(brands.data||[]).filter(brand=>!brandFilter||brand.id===brandFilter).map(brand=>{const processIds=[...new Set((processes.data||[]).filter(p=>p.brand===brand.id&&(!processFilter||p.id===processFilter)).map(p=>p.id))];const assignedIds=[...new Set((assignments.data||[]).filter(a=>a.brand===brand.id).map(a=>a.employee))];return <Card key={brand.id} title={brand.name}><div className="space-y-3 p-3"><RosterGrid employees={visibleEmployees.filter(e=>assignedIds.includes(e.id))} days={days} entries={roster.entries} conflicts={roster.conflicts} onEdit={(employee,date,status)=>setEditCell({employee,date,status})}/>{processIds.map(processId=>{const rule=(rules.data||[]).find(r=>r.brand===brand.id&&r.process===processId);const process=(processes.data||[]).find(p=>p.id===processId);return <div key={processId} className="overflow-x-auto"><div className="flex min-w-[700px] items-center gap-2 border-t border-border pt-3"><div className="w-44 text-xs font-bold">{process?.name||processId}</div>{days.map(day=>{const required=isCoverageRequired(rule,day,holidays.data||[]);const available=(assignments.data||[]).filter(a=>a.brand===brand.id&&a.process===processId&&roster.entries.find(e=>e.employee===a.employee&&e.date===day)?.status==='working').length;return <div key={day} title={`${available}/${rule?.min_staff||0} staff`} className={`grid h-9 min-w-10 place-items-center rounded-md text-[11px] font-bold ${!required?'bg-hover text-text-muted':available>=((rule?.min_staff||0))?'bg-working-bg text-working-text':'bg-error-bg text-error-text'}`}>{required?`${available}/${rule?.min_staff||0}`:'-'}</div>})}</div></div>})}</div></Card>})}</div>}
       {view==='Process'&&<div className="space-y-4">{(processes.data||[]).filter(process=>(!processFilter||process.id===processFilter)&&(!brandFilter||process.brand===brandFilter)).map(process=>{const employeeIds=[...new Set((assignments.data||[]).filter(a=>a.process===process.id).map(a=>a.employee))];return <Card key={process.id} title={`${brandMap(brands.data||[],process.brand)} · ${process.name}`}><div className="p-3"><RosterGrid employees={visibleEmployees.filter(e=>employeeIds.includes(e.id))} days={days} entries={roster.entries} conflicts={roster.conflicts} onEdit={(employee,date,status)=>setEditCell({employee,date,status})}/></div></Card>})}</div>}
       {view==='Employee'&&<Card title="Employee schedules" action={<Legend/>}><div className="p-3"><RosterGrid employees={visibleEmployees} days={days} entries={roster.entries} conflicts={roster.conflicts} onEdit={(employee,date,status)=>setEditCell({employee,date,status})}/></div></Card>}
-    </div><div className="space-y-5"><ConflictPanel conflicts={roster.conflicts} employees={employees.data||[]} onJump={jumpTo}/><BackupSuggestions suggestions={suggestions} onApply={applySuggestion}/></div></div>
+    </div><div className="space-y-5"><ConflictPanel conflicts={roster.conflicts} employees={employees.data||[]} onJump={jumpTo}/><BackupSuggestions suggestions={suggestions} onApply={applySuggestion}/></div></motion.div>
+    </AnimatePresence>
     <Modal open={Boolean(editCell)} title={editCell?`Edit ${editCell.employee.name} · ${editCell.date}`:''} onClose={()=>setEditCell(null)}><div className="grid grid-cols-2 gap-2">{['working','weekly_off','public_holiday','leave','comp_off'].map(status=><button type="button" key={status} onClick={()=>saveEntry(status)} className={`rounded-lg border border-border px-3 py-3 text-sm font-semibold ${editCell?.status===status?'border-link-border bg-active text-link':'hover:bg-hover'}`}>{status.replace('_',' ')}</button>)}</div></Modal>
   </div>;
 }

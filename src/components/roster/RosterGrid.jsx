@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import StatusCell from './StatusCell';
 
 export default function RosterGrid({ employees = [], days = [], entries = [], onEdit, sticky = true, conflicts = [] }) {
@@ -25,8 +26,16 @@ export default function RosterGrid({ employees = [], days = [], entries = [], on
           </tr>
         </thead>
         <tbody>
-          {employees.map((employee) => (
-            <tr key={employee.id}>
+          <AnimatePresence initial={false}>
+            {employees.map((employee) => (
+            <motion.tr
+              key={employee.id}
+              layout
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+            >
               <th className={`z-10 min-w-44 bg-card px-2 py-1 text-left text-xs font-semibold ${sticky?'sticky left-0':''}`}>{employee.name}</th>
               {days.map((day) => {
                 const entry = entries.find((item) => item.employee === employee.id && item.date === day);
@@ -44,8 +53,9 @@ export default function RosterGrid({ employees = [], days = [], entries = [], on
                   </td>
                 );
               })}
-            </tr>
-          ))}
+            </motion.tr>
+            ))}
+          </AnimatePresence>
         </tbody>
       </table>
     </div>

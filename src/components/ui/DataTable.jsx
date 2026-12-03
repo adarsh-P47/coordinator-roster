@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, ArrowUpDown, Edit3, Search, Trash2 } from 'lucide-react';
 import EmptyState from './EmptyState';
 
@@ -26,7 +27,7 @@ function formatValue(value) {
   return value.replaceAll('_', ' ');
 }
 
-export default function DataTable({ columns = [], rows = [], onEdit, onDelete, emptyTitle }) {
+export default function DataTable({ columns = [], rows = [], onEdit, onDelete, emptyTitle, animateRows = false }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ key: '', direction: 'asc' });
 
@@ -57,6 +58,45 @@ export default function DataTable({ columns = [], rows = [], onEdit, onDelete, e
       key,
       direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc',
     }));
+  }
+
+  function renderRow(row) {
+    const Row = animateRows ? motion.tr : 'tr';
+    const motionProps = animateRows
+      ? {
+        layout: true,
+        initial: { opacity: 0, y: 8 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -8 },
+        transition: { duration: 0.18 },
+      }
+      : {};
+
+    return (
+      <Row key={row.id} {...motionProps} className="transition-colors hover:bg-hover/70">
+        {columns.map((column) => {
+          const rawValue = row[column.key];
+          const badgeClass = getBadgeClass(column.key, rawValue);
+          return (
+            <td key={column.key} className="px-4 py-3.5 text-text">
+              {typeof column.render === 'function'
+                ? column.render(row)
+                : badgeClass
+                  ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${badgeClass}`}>{formatValue(rawValue)}</span>
+                  : formatValue(rawValue)}
+            </td>
+          );
+        })}
+        {(onEdit || onDelete) && (
+          <td className="sticky right-0 bg-card px-4 py-2 text-right">
+            <div className="inline-flex gap-1">
+              {onEdit && <button type="button" title={`Edit ${row.name || row.id}`} aria-label={`Edit ${row.name || row.id}`} onClick={() => onEdit(row)} className="rounded-lg p-2 text-text-muted transition hover:bg-active hover:text-link"><Edit3 size={15} /></button>}
+              {onDelete && <button type="button" title={`Delete ${row.name || row.id}`} aria-label={`Delete ${row.name || row.id}`} onClick={() => onDelete(row)} className="rounded-lg p-2 text-text-muted transition hover:bg-danger-bg hover:text-danger-text"><Trash2 size={15} /></button>}
+            </div>
+          </td>
+        )}
+      </Row>
+    );
   }
 
   return (
@@ -91,31 +131,9 @@ export default function DataTable({ columns = [], rows = [], onEdit, onDelete, e
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {displayedRows.map((row) => (
-              <tr key={row.id} className="transition-colors hover:bg-hover/70">
-                {columns.map((column) => {
-                  const rawValue = row[column.key];
-                  const badgeClass = getBadgeClass(column.key, rawValue);
-                  return (
-                    <td key={column.key} className="px-4 py-3.5 text-text">
-                      {typeof column.render === 'function'
-                        ? column.render(row)
-                        : badgeClass
-                          ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${badgeClass}`}>{formatValue(rawValue)}</span>
-                          : formatValue(rawValue)}
-                    </td>
-                  );
-                })}
-                {(onEdit || onDelete) && (
-                  <td className="sticky right-0 bg-card px-4 py-2 text-right">
-                    <div className="inline-flex gap-1">
-                      {onEdit && <button type="button" title={`Edit ${row.name || row.id}`} aria-label={`Edit ${row.name || row.id}`} onClick={() => onEdit(row)} className="rounded-lg p-2 text-text-muted transition hover:bg-active hover:text-link"><Edit3 size={15} /></button>}
-                      {onDelete && <button type="button" title={`Delete ${row.name || row.id}`} aria-label={`Delete ${row.name || row.id}`} onClick={() => onDelete(row)} className="rounded-lg p-2 text-text-muted transition hover:bg-danger-bg hover:text-danger-text"><Trash2 size={15} /></button>}
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
+            {animateRows ? (
+              <AnimatePresence initial={false}>{displayedRows.map(renderRow)}</AnimatePresence>
+            ) : displayedRows.map(renderRow)}
             {displayedRows.length === 0 && (
               <tr><td colSpan={columns.length + Number(Boolean(onEdit || onDelete))} className="px-4 py-10 text-center text-sm text-text-muted">No records match “{query}”.</td></tr>
             )}

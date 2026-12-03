@@ -32,7 +32,13 @@ export default function WelcomeBanner({ month, onMonthChange, onGenerate, genera
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-white/75">Selected month</p>
             <MonthPicker value={month} onChange={onMonthChange} />
           </div>
-          <Button onClick={onGenerate} disabled={generating} className="min-h-10">
+          <Button
+            onClick={onGenerate}
+            disabled={generating}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.98, transition: { type: 'spring', stiffness: 500, damping: 25 } }}
+            className="min-h-10"
+          >
             <WandSparkles size={16} />
             {generating ? 'Generating...' : 'Generate roster'}
           </Button>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import Card from '../ui/Card';
 
@@ -70,7 +71,32 @@ export default function ConflictPanel({ conflicts = [], employees = [], onJump }
               Preference warnings ({preferenceGroups.length})
               <ChevronDown size={16} className={expandedPreferences ? 'rotate-180' : ''} />
             </button>
-            {expandedPreferences && <div className="space-y-2 border-t border-border p-2">{preferenceGroups.map(renderGroup)}</div>}
+            <AnimatePresence initial={false}>
+              {expandedPreferences && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: 'easeInOut' }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-2 border-t border-border p-2">
+                    {preferenceGroups.map((group) => (
+                      <motion.div
+                        key={group.key}
+                        layout
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.16 }}
+                      >
+                        {renderGroup(group)}
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
         {groups.length === 0 && <p className="py-6 text-center text-sm text-text-muted">No conflicts detected.</p>}

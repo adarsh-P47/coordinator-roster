@@ -5,7 +5,7 @@ import {
   ClipboardCheck, LayoutDashboard, Settings, Users, UsersRound,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import Logo from '../ui/Logo';
+import BrandLogo from '../BrandLogo';
 
 const groups = [
   { title: 'Overview', links: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }] },
@@ -41,7 +41,12 @@ export default function Sidebar({ open, onClose, onCollapsedChange }) {
   const content = (mobile = false) => (
     <div className="flex h-full flex-col">
       <div className={`relative bg-brand-gradient px-4 py-5 ${collapsed && !mobile ? 'flex justify-center px-2' : ''}`}>
-        <Logo size={collapsed && !mobile ? 'small' : 'medium'} showTagline={!collapsed || mobile} inverse />
+        <BrandLogo
+          size={collapsed && !mobile ? 'small' : 'medium'}
+          showWordmark={!collapsed || mobile}
+          showTagline={!collapsed || mobile}
+          inverse
+        />
         {!mobile && (
           <button
             type="button"

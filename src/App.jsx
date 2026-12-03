@@ -10,12 +10,15 @@ import Roster from './pages/Roster';
 import Conflicts from './pages/Conflicts';
 import Settings from './pages/Settings';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import ProtectedRoute from './components/auth/ProtectedRoute';
+import Login from './pages/Login';
 
 export default function App() {
   return (
-    <DashboardLayout>
-      <ErrorBoundary>
-        <Routes>
+    <ErrorBoundary>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
           <Route path="/" element={<Overview />} />
           <Route path="/employees" element={<Employees />} />
           <Route path="/brands" element={<BrandsProcesses />} />
@@ -25,9 +28,9 @@ export default function App() {
           <Route path="/roster" element={<Roster />} />
           <Route path="/conflicts" element={<Conflicts />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </ErrorBoundary>
-    </DashboardLayout>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ErrorBoundary>
   );
 }

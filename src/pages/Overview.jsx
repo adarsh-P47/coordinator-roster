@@ -116,6 +116,30 @@ export default function Overview() {
     });
     return { total, covered, gaps: total - covered };
   }, [month, dataset, generated.entries]);
+  const processBreakdown = useMemo(() => {
+    const days = getDaysInMonth(month);
+    const summaries = new Map();
+    dataset.coverageRules.forEach((rule) => {
+      const process = dataset.processes.find((item) => item.id === rule.process);
+      if (!process) return;
+      const summary = summaries.get(process.name) || { name: process.name, covered: 0, total: 0 };
+      const assigned = dataset.assignments.filter(
+        (assignment) => assignment.brand === rule.brand && assignment.process === rule.process,
+      );
+      days.forEach((date) => {
+        if (!isCoverageRequired(rule, date, dataset.holidays)) return;
+        const available = assigned.filter((assignment) => {
+          const entry = generated.entries.find((item) => item.employee === assignment.employee && item.date === date);
+          return entry?.status === 'working' ||
+            (rule.calendar_type === '365_days' && entry?.status === 'public_holiday');
+        }).length;
+        summary.total += 1;
+        if (available >= Math.max(0, Number(rule.min_staff) || 0)) summary.covered += 1;
+      });
+      summaries.set(process.name, summary);
+    });
+    return [...summaries.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [month, dataset, generated.entries]);
 
   const today = getTodayDate();
   const selectedSnapshotDate = today.startsWith(`${month}-`) ? today : getMonthStart(month);
@@ -214,11 +238,49 @@ export default function Overview() {
   if (loading) return <DashboardSkeleton />;
   if (dataError) return <div role="alert" className="rounded-xl border border-danger-border bg-danger-bg p-5 text-sm text-danger-text">Unable to load the operations dashboard: {dataError}</div>;
 
+  const podCount = pods.data?.length || 0;
+  const activeOnSnapshot = generated.entries.filter(
+    (entry) => entry.date === selectedSnapshotDate && entry.status === 'working',
+  ).length;
+  const multiStaffBrandCount = dataset.brands.filter((brand) => (
+    new Set(dataset.assignments.filter((assignment) => assignment.brand === brand.id).map((assignment) => assignment.employee)).size > 1
+  )).length;
+  const singleStaffBrandCount = dataset.brands.filter((brand) => (
+    new Set(dataset.assignments.filter((assignment) => assignment.brand === brand.id).map((assignment) => assignment.employee)).size === 1
+  )).length;
   const stats = [
-    { label: 'Employees', value: dataset.employees.length, hint: `${pods.data?.length || 0} pods`, icon: Users, tone: 'indigo' },
-    { label: 'Brands', value: dataset.brands.length, hint: `${dataset.processes.length} processes`, icon: Building2, tone: 'teal' },
-    { label: 'Open errors', value: errors.length, hint: `${coverage.gaps} coverage gaps`, icon: AlertTriangle, tone: 'rose' },
-    { label: 'Warnings', value: warningCount, hint: 'Preferences and schedule checks', icon: UsersRound, tone: 'amber' },
+    {
+      label: 'Employees',
+      value: dataset.employees.length,
+      hint: `${podCount} active pods`,
+      detail: `${activeOnSnapshot} working · Avg ${podCount ? (dataset.employees.length / podCount).toFixed(0) : 0} / pod`,
+      icon: Users,
+      tone: 'indigo',
+    },
+    {
+      label: 'Brands',
+      value: dataset.brands.length,
+      hint: `${dataset.processes.length} processes`,
+      detail: `${singleStaffBrandCount} single · ${multiStaffBrandCount} multi-staff`,
+      icon: Building2,
+      tone: 'teal',
+    },
+    {
+      label: 'Open errors',
+      value: errors.length,
+      hint: `${coverage.gaps} coverage gaps`,
+      action: { label: 'Review', to: '/conflicts' },
+      icon: AlertTriangle,
+      tone: 'rose',
+    },
+    {
+      label: 'Warnings',
+      value: warningCount,
+      hint: 'Preferences and schedule checks',
+      action: { label: 'View checks', to: '/conflicts' },
+      icon: UsersRound,
+      tone: 'amber',
+    },
   ];
 
   return (
@@ -227,7 +289,7 @@ export default function Overview() {
       <motion.div
         initial="hidden"
         animate="show"
-        variants={{ show: { transition: { staggerChildren: 0.055 } } }}
+        variants={{ show: { transition: { staggerChildren: 0.05 } } }}
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         {stats.map((stat) => (
@@ -238,23 +300,32 @@ export default function Overview() {
       <motion.div
         initial="hidden"
         animate="show"
-        variants={{ show: { transition: { staggerChildren: 0.06 } } }}
-        className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+        variants={{ show: { transition: { staggerChildren: 0.05 } } }}
+        className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3"
       >
-        <DashboardSection><CoverageHealth {...coverage} /></DashboardSection>
-        <DashboardSection className="md:col-span-2"><NeedsAttention errors={errors} brands={dataset.brands} processes={dataset.processes} onView={(date) => navigate(`/roster?date=${date}`)} /></DashboardSection>
-        <DashboardSection><TodaySnapshot date={selectedSnapshotDate} entries={generated.entries} /></DashboardSection>
-        <DashboardSection><PodSummary pods={pods.data || []} employees={dataset.employees} conflicts={generated.conflicts} /></DashboardSection>
-        <DashboardSection><Upcoming events={upcoming} /></DashboardSection>
-        <DashboardSection className="md:col-span-2 xl:col-span-3">
+        <DashboardSection className="h-full"><CoverageHealth {...coverage} processBreakdown={processBreakdown} /></DashboardSection>
+        <DashboardSection className="h-full lg:col-span-2"><NeedsAttention errors={errors} brands={dataset.brands} processes={dataset.processes} onView={(date) => navigate(`/roster?date=${date}`)} /></DashboardSection>
+      </motion.div>
+
+      <motion.div
+        initial="hidden"
+        animate="show"
+        variants={{ show: { transition: { staggerChildren: 0.05 } } }}
+        className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3"
+      >
+        <DashboardSection className="h-full"><TodaySnapshot date={selectedSnapshotDate} entries={generated.entries} totalStaff={dataset.employees.length} /></DashboardSection>
+        <DashboardSection className="h-full"><PodSummary pods={pods.data || []} employees={dataset.employees} conflicts={generated.conflicts} /></DashboardSection>
+        <DashboardSection className="h-full"><Upcoming events={upcoming} /></DashboardSection>
+      </motion.div>
+
+      <DashboardSection>
           <QuickActions
             onAddLeave={() => setModal('leave')}
             onAddEmployee={() => setModal('employee')}
             onViewConflicts={() => navigate('/conflicts')}
             onReset={() => setShowResetConfirm(true)}
           />
-        </DashboardSection>
-      </motion.div>
+      </DashboardSection>
 
       <Modal
         open={Boolean(modal)}
