@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../services/supabaseClient';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import BrandLogo from '../components/BrandLogo';
 import useTheme from '../hooks/useTheme';
@@ -11,14 +12,16 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function Login() {
   const { user, loading, authError, signInWithPassword, signUp } = useAuth();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { theme, toggleTheme } = useTheme();
-  const [mode, setMode] = useState('signin');
+  const [mode, setMode] = useState(() => (searchParams.get('recovery') === '1' ? 'recovery' : 'signin'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [recoverySent, setRecoverySent] = useState(false);
 
   if (loading) {
     return <main className="grid min-h-screen place-items-center bg-background"><span role="status" aria-label="Loading session" className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" /></main>;
@@ -29,6 +32,7 @@ export default function Login() {
   }
 
   const isSignUp = mode === 'signup';
+  const isRecovery = mode === 'recovery';
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -38,6 +42,25 @@ export default function Login() {
     const normalizedEmail = email.trim();
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
       setError('Enter a valid email address.');
+      return;
+    }
+    if (isRecovery) {
+      setBusy(true);
+      try {
+        const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (recoveryError) {
+          setError(recoveryError.message);
+        } else {
+          setRecoverySent(true);
+          setNotice('Check your email for a password reset link.');
+        }
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'Unable to send a password reset email.');
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     if (!password) {
@@ -73,6 +96,14 @@ export default function Login() {
     setMode(nextMode);
     setError('');
     setNotice('');
+    setRecoverySent(false);
+    if (nextMode !== 'recovery' && searchParams.has('recovery')) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete('recovery');
+        return next;
+      }, { replace: true });
+    }
   }
 
   return (
@@ -85,14 +116,16 @@ export default function Login() {
           <div className="mb-5 flex justify-center">
             <BrandLogo size="medium" showTagline />
           </div>
-          <h1 className="text-2xl font-bold">{isSignUp ? 'Create your account' : 'Welcome back'}</h1>
+          <h1 className="text-2xl font-bold">{isRecovery ? 'Reset your password' : isSignUp ? 'Create your account' : 'Welcome back'}</h1>
           <p className="mt-2 text-sm text-text-muted">
-            {isSignUp ? 'Register to access your roster workspace.' : 'Sign in to continue to your roster workspace.'}
+            {isRecovery
+              ? 'Enter your email and we’ll send you a secure reset link.'
+              : isSignUp ? 'Register to access your roster workspace.' : 'Sign in to continue to your roster workspace.'}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
-          {(error || authError) && (
+          {(error || (!isRecovery && authError)) && (
             <p role="alert" className="mb-5 rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text">
               {error || `Could not initialize authentication: ${authError}`}
             </p>
@@ -102,8 +135,13 @@ export default function Login() {
               {notice}
             </p>
           )}
+          {isRecovery && (
+            <p className="mb-5 text-xs text-text-muted">
+              Password reset links apply to Supabase Auth accounts.
+            </p>
+          )}
 
-          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          {!recoverySent && <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-semibold">Email address</label>
               <div className="flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-primary">
@@ -122,7 +160,7 @@ export default function Login() {
               </div>
             </div>
 
-            <div>
+            {!isRecovery && <div>
               <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">Password</label>
               <div className="flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-primary">
                 <LockKeyhole size={17} className="shrink-0 text-text-muted" />
@@ -147,28 +185,50 @@ export default function Login() {
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
-            </div>
+            </div>}
+
+            {!isRecovery && !isSignUp && (
+              <div className="-mt-2 text-right">
+                <button
+                  type="button"
+                  onClick={() => changeMode('recovery')}
+                  className="text-sm font-semibold text-primary hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"
               disabled={busy}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {busy ? 'Please wait...' : isSignUp ? 'Create account' : 'Sign in'}
+              {busy ? 'Please wait...' : isRecovery ? 'Send reset link' : isSignUp ? 'Create account' : 'Sign in'}
               {!busy && <ArrowRight size={16} />}
             </button>
-          </form>
+          </form>}
 
-          <p className="mt-6 text-center text-sm text-text-muted">
-            {isSignUp ? 'Already have an account?' : 'New to the workspace?'}{' '}
+          {isRecovery ? (
             <button
               type="button"
-              onClick={() => changeMode(isSignUp ? 'signin' : 'signup')}
-              className="font-semibold text-primary hover:underline"
+              onClick={() => changeMode('signin')}
+              className="mt-6 flex w-full items-center justify-center gap-2 text-sm font-semibold text-primary hover:underline"
             >
-              {isSignUp ? 'Sign in' : 'Create an account'}
+              <ArrowLeft size={15} /> Back to sign in
             </button>
-          </p>
+          ) : (
+            <p className="mt-6 text-center text-sm text-text-muted">
+              {isSignUp ? 'Already have an account?' : 'New to the workspace?'}{' '}
+              <button
+                type="button"
+                onClick={() => changeMode(isSignUp ? 'signin' : 'signup')}
+                className="font-semibold text-primary hover:underline"
+              >
+                {isSignUp ? 'Sign in' : 'Create an account'}
+              </button>
+            </p>
+          )}
         </div>
         <p className="mt-5 text-center text-xs text-text-muted">Your roster workspace is protected with Supabase Authentication.</p>
       </section>
