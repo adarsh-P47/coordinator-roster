@@ -5,6 +5,10 @@ import {
   ArrowUp,
   Bot,
   CalendarDays,
+  Check,
+  Copy,
+  Mic,
+  MicOff,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -13,10 +17,10 @@ import { sendRosterChatMessage } from '../services/aiChatService';
 import ChatbotIcon from './ui/ChatbotIcon';
 
 const QUICK_PROMPTS = [
-  'Summarize current roster conflicts',
-  'Who is on leave or comp-off?',
-  'Check weekly-off warnings',
-  'Suggest coverage fixes',
+  'Roster summary',
+  'Who is off today?',
+  'Pod breakdown',
+  'Low coverage brands',
 ];
 
 const welcomeMessage = {
@@ -33,8 +37,15 @@ export default function RosterChatbot() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [listening, setListening] = useState(false);
+  const [copiedMessageId, setCopiedMessageId] = useState(null);
   const endOfMessagesRef = useRef(null);
   const inputRef = useRef(null);
+  const speechRecognitionRef = useRef(null);
+  const copyTimeoutRef = useRef(null);
+  const SpeechRecognitionApi = typeof window !== 'undefined'
+    ? window.SpeechRecognition || window.webkitSpeechRecognition
+    : null;
 
   useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
@@ -43,6 +54,11 @@ export default function RosterChatbot() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => () => {
+    speechRecognitionRef.current?.stop();
+    if (copyTimeoutRef.current) window.clearTimeout(copyTimeoutRef.current);
+  }, []);
 
   if (!user) return null;
 
@@ -88,6 +104,54 @@ export default function RosterChatbot() {
   function clearChat() {
     setMessages([welcomeMessage]);
     setError('');
+  }
+
+  function toggleVoiceInput() {
+    if (!SpeechRecognitionApi) return;
+    if (listening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const recognition = new SpeechRecognitionApi();
+    speechRecognitionRef.current = recognition;
+    recognition.lang = navigator.language || 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput((current) => [current.trim(), transcript].filter(Boolean).join(' '));
+      }
+    };
+    recognition.onerror = (event) => {
+      setListening(false);
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setError(event.error === 'not-allowed'
+          ? 'Microphone access was denied. Allow microphone access to use voice input.'
+          : 'Voice input could not be started. Please try again.');
+      }
+    };
+    recognition.onend = () => setListening(false);
+    setError('');
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+      setError('Voice input could not be started. Please try again.');
+    }
+  }
+
+  async function copyReply(message) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessageId(message.id);
+      if (copyTimeoutRef.current) window.clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = window.setTimeout(() => setCopiedMessageId(null), 2000);
+    } catch {
+      setError('Could not copy the reply. Check clipboard permissions and try again.');
+    }
   }
 
   return createPortal((
@@ -163,10 +227,23 @@ export default function RosterChatbot() {
                   {message.role === 'assistant' && (
                     <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-text-muted">
                       <Bot size={12} />
-                      {message.mode === 'local' ? 'Local roster assistant' : 'Coordinator AI'}
+                      Coordinator Assistant
                     </div>
                   )}
                   <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                  {message.role === 'assistant' && (
+                    <div className="mt-2 flex items-center justify-end border-t border-border pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => copyReply(message)}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium text-text-muted transition hover:bg-hover hover:text-text"
+                        aria-label={copiedMessageId === message.id ? 'Copied reply' : 'Copy reply'}
+                      >
+                        {copiedMessageId === message.id ? <Check size={12} /> : <Copy size={12} />}
+                        {copiedMessageId === message.id ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             ))}
@@ -227,9 +304,21 @@ export default function RosterChatbot() {
                 onChange={(event) => setInput(event.target.value)}
                 maxLength={2000}
                 aria-label="Ask about your roster"
-                placeholder="Ask about your roster..."
+                placeholder={listening ? 'Listening...' : 'Ask about your roster...'}
                 className="h-9 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm outline-none focus:ring-0"
               />
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={!SpeechRecognitionApi || sending}
+                aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                title={SpeechRecognitionApi ? (listening ? 'Stop listening' : 'Use voice input') : 'Voice input is not supported by this browser'}
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  listening ? 'animate-pulse bg-danger-bg text-danger-text' : 'text-text-muted hover:bg-hover hover:text-text'
+                }`}
+              >
+                {listening ? <MicOff size={17} /> : <Mic size={17} />}
+              </button>
               <button
                 type="submit"
                 disabled={!input.trim() || sending}
