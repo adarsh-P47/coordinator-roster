@@ -2,7 +2,7 @@
 
 ## Phase 1
 
-Frontend-only implementation for planning, generating, validating and editing monthly employee rosters.
+React application for planning, generating, validating and editing monthly employee rosters.
 
 ## Assumptions
 
@@ -21,7 +21,7 @@ Frontend-only implementation for planning, generating, validating and editing mo
 - Public holidays are shared across all brands.
 - Preferred weekly off is a soft preference, not a mandatory constraint.
 - All local data access is routed through `src/services/api.js`.
-- The frontend will not include Supabase or any backend implementation.
+- Supabase provides roster data and Edge Functions; Gemini credentials stay server-side.
 - The 35 seed employees use fictional Indian-style names across five pods.
 - The 15 fictional D2C brands have a 12/15 single-employee mix (80%); Bloomora, Skinovia and Zestora are the three multi-employee brands, each using different employees across processes and shared customer-support coverage.
 - Seed coverage minimums are reduced to one wherever assigned staffing cannot safely support two, and sole-staff workflows generally close Sundays and public holidays.
@@ -42,3 +42,17 @@ Frontend-only implementation for planning, generating, validating and editing mo
 npm install
 npm run dev
 ```
+
+## Coordinator assistant
+
+The assistant calls the `roster-assistant` Supabase Edge Function, which uses the
+server-side `GEMINI_API_KEY` secret to reach Gemini. Configure that secret in the
+Supabase project settings, then deploy the function:
+
+```bash
+supabase functions deploy roster-assistant
+```
+
+Do not add the Gemini key to a frontend file or any `VITE_` variable. If the
+function is unavailable or Gemini is rate-limited, the assistant falls back to
+the local roster parser.

@@ -27,6 +27,7 @@ const welcomeMessage = {
   id: 'welcome',
   role: 'assistant',
   content: 'Hi! I can help you understand the current roster, employee schedules, leave, and coverage conflicts.',
+  mode: 'ai',
 };
 
 export default function RosterChatbot() {
@@ -62,39 +63,61 @@ export default function RosterChatbot() {
 
   if (!user) return null;
 
-  async function sendMessage(prompt = input) {
+  async function sendMessage(prompt = input, retryOptions = {}) {
     const content = prompt.trim();
     if (!content || sending) return;
 
+    const userMessageId = retryOptions.retryUserMessageId || `${Date.now()}-user`;
     const history = messages
-      .filter((message) => message.id !== 'welcome')
+      .filter((message) =>
+        message.id !== 'welcome' &&
+        !message.isError &&
+        message.id !== retryOptions.retryUserMessageId
+      )
       .map(({ role, content: historyContent }) => ({ role, content: historyContent }));
-    setMessages((current) => [...current, {
-      id: `${Date.now()}-user`,
-      role: 'user',
-      content,
-    }]);
+    if (!retryOptions.isRetry) {
+      setMessages((current) => [...current, {
+        id: userMessageId,
+        role: 'user',
+        content,
+      }]);
+    }
     setInput('');
     setError('');
     setSending(true);
 
     try {
       const result = await sendRosterChatMessage({ message: content, history });
+      if (result.error) {
+        setMessages((current) => [...current, {
+          id: `${Date.now()}-error`,
+          role: 'assistant',
+          content: result.error,
+          isError: true,
+          retryPrompt: content,
+          retryUserMessageId: userMessageId,
+          mode: 'ai',
+        }]);
+        return;
+      }
       setMessages((current) => [...current, {
         id: `${Date.now()}-assistant`,
         role: 'assistant',
-        content: result.reply,
-        mode: result.mode,
+        content: result.answer,
+        highlights: result.highlights,
+        followUps: result.followUps,
+        mode: 'ai',
       }]);
     } catch (requestError) {
-      const reason = requestError instanceof Error
-        ? requestError.message
-        : 'Unable to load current roster data.';
-      setError(reason);
+      console.error('Coordinator chatbot request failed:', requestError);
       setMessages((current) => [...current, {
         id: `${Date.now()}-error`,
         role: 'assistant',
-        content: `I couldn't load live workspace data. ${reason}`,
+        content: "Gemini AI couldn't reach the server right now. Click Retry or try again in a moment.",
+        isError: true,
+        retryPrompt: content,
+        retryUserMessageId: userMessageId,
+        mode: 'ai',
       }]);
     } finally {
       setSending(false);
@@ -230,9 +253,57 @@ export default function RosterChatbot() {
                       Coordinator Assistant
                     </div>
                   )}
-                  <p className="whitespace-pre-wrap break-words">{message.content}</p>
-                  {message.role === 'assistant' && (
-                    <div className="mt-2 flex items-center justify-end border-t border-border pt-1.5">
+                  <p className="whitespace-pre-wrap break-words">
+                    {message.content.split(/(\*\*[^*]+\*\*)/g).map((part, index) => (
+                      part.startsWith('**') && part.endsWith('**')
+                        ? <strong key={index}>{part.slice(2, -2)}</strong>
+                        : part
+                    ))}
+                  </p>
+                  {message.role === 'assistant' && message.highlights?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {message.highlights.map((highlight, index) => (
+                        <span
+                          key={`${highlight.label}-${index}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[10px]"
+                        >
+                          <span className="font-semibold text-text">{highlight.value}</span>
+                          <span className="text-text-muted">{highlight.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {message.role === 'assistant' && message.followUps?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {message.followUps.map((followUp) => (
+                        <button
+                          type="button"
+                          key={followUp}
+                          onClick={() => sendMessage(followUp)}
+                          disabled={sending}
+                          className="rounded-full border border-primary/30 px-2.5 py-1 text-left text-[10px] font-medium text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {followUp}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {message.role === 'assistant' && message.isError && (
+                    <button
+                      type="button"
+                      onClick={() => sendMessage(message.retryPrompt, {
+                        isRetry: true,
+                        retryUserMessageId: message.retryUserMessageId,
+                      })}
+                      disabled={sending}
+                      className="mt-2 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text transition hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  {message.role === 'assistant' && message.mode && (
+                    <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5">
+                      <span className="text-[10px] text-text-muted">Gemini AI</span>
                       <button
                         type="button"
                         onClick={() => copyReply(message)}
